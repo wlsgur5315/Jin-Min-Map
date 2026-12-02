@@ -45,24 +45,29 @@ function build(g,parcel,h,isolated=false){
   const edges=new Map();
   for(const tri of terrain){
    const p=clip(tri,h,sign);if(p.length<3||p.every(q=>Math.abs(q[2]-h)<1e-7))continue;
-   fan(p,color);fan(p.map(q=>[q[0],q[1],h]),color);
+   // Use one tinted ground surface; the shared grade plane supplies the flat face.
+   fan(p,sign>0?[.78,.43,.40,.42]:[.42,.58,.73,.38]);
    for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],k=[key(a),key(b)].sort().join('|');const prev=edges.get(k);if(prev)prev.count++;else edges.set(k,{a,b,count:1})}
   }
   for(const {a,b,count} of edges.values())if(count===1){const A=[a[0],a[1],h],B=[b[0],b[1],h];add(a,b,B,color);add(a,B,A,color)}
  }
- for(const t of terrain)fan(t,[.72,.79,.76,isolated?.38:.13]);
+ // Flat triangles coincide with the grade plane and need no second surface.
  if(isolated&&terrain.length){
   const edges=new Map(),zs=terrain.flatMap(t=>t.map(p=>p[2])),span=Math.max(turf.distance([g.w,g.s],[g.e,g.s],{units:'meters'}),turf.distance([g.w,g.s],[g.w,g.n],{units:'meters'}));
   const bottom=Math.min(h,...zs)-Math.max(2,span*.05);
   for(const t of terrain){
-   fan(t.map(p=>[p[0],p[1],bottom]),[.32,.28,.23,.95]);
+   fan(t.map(p=>[p[0],p[1],bottom]),[.32,.30,.27,1]);
    for(let i=0;i<3;i++){const a=t[i],b=t[(i+1)%3],k=[key(a),key(b)].sort().join('|');const prev=edges.get(k);if(prev)prev.count++;else edges.set(k,{a,b,count:1})}
   }
-  for(const {a,b,count}of edges.values())if(count===1){const A=[a[0],a[1],bottom],B=[b[0],b[1],bottom];add(a,b,B,[.48,.41,.32,.82]);add(a,B,A,[.48,.41,.32,.82]);groundLines.push(xyz(a),xyz(b))}
+  for(const {a,b,count}of edges.values())if(count===1){
+   const points=[a];if((a[2]-h)*(b[2]-h)<0){const t=(h-a[2])/(b[2]-a[2]);points.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]),h])}points.push(b);
+   for(let i=1;i<points.length;i++){const p=points[i-1],q=points[i],A=[p[0],p[1],bottom],B=[q[0],q[1],bottom],topA=[p[0],p[1],Math.min(p[2],h)],topB=[q[0],q[1],Math.min(q[2],h)];add(topA,topB,B,[.46,.43,.38,1]);add(topA,B,A,[.46,.43,.38,1])}
+   groundLines.push(xyz(a),xyz(b))
+  }
  }
  const polys=parcel.geometry.type==='Polygon'?[parcel.geometry.coordinates]:parcel.geometry.coordinates;
  for(const rings of polys){
-  for(const t of turf.tesselate(turf.polygon(rings)).features)fan(t.geometry.coordinates[0].slice(0,3).map(q=>[...q,h]),[1,.87,.39,.18]);
+  for(const t of turf.tesselate(turf.polygon(rings)).features)fan(t.geometry.coordinates[0].slice(0,3).map(q=>[...q,h]),[1,.90,.58,.10]);
   for(const ring of rings)for(let i=1;i<ring.length;i++)lines.push(xyz([...ring[i-1],h]),xyz([...ring[i],h]));
  }
  return {origin,triangles,lines,groundLines};
