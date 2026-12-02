@@ -38,7 +38,7 @@ function build(g,parcel,h,isolated=false){
  prepare(g,parcel);
  const origin=maplibregl.MercatorCoordinate.fromLngLat([(g.w+g.e)/2,(g.s+g.n)/2],h),triangles=[],lines=[],groundLines=[];
  const xyz=p=>{const m=maplibregl.MercatorCoordinate.fromLngLat(p,p[2]);return[m.x-origin.x,m.y-origin.y,m.z-origin.z]};
- const add=(a,b,c,color)=>{const p=[a,b,c].map(xyz);triangles.push({p,color,center:p[0].map((v,i)=>(v+p[1][i]+p[2][i])/3)})};
+ const add=(a,b,c,color)=>{const p=[a,b,c].map(xyz),u=p[1].map((v,i)=>v-p[0][i]),v=p[2].map((q,i)=>q-p[0][i]);if(Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])<1e-30)return;triangles.push({p,color,center:p[0].map((v,i)=>(v+p[1][i]+p[2][i])/3)})};
  const fan=(p,color)=>{for(let i=1;i+1<p.length;i++)add(p[0],p[i],p[i+1],color)};
  const key=p=>p.slice(0,2).map(v=>v.toFixed(9)).join(',');
  for(const [sign,color]of [[1,[.91,.24,.20,.36]],[-1,[.15,.48,.95,.4]]]){
