@@ -36,7 +36,10 @@ function clip(points,h,sign){
 }
 function build(g,parcel,h,isolated=false){
  prepare(g,parcel);
- const origin=maplibregl.MercatorCoordinate.fromLngLat([(g.w+g.e)/2,(g.s+g.n)/2],h),triangles=[],lines=[],groundLines=[];
+ const zs=terrain.flatMap(t=>t.map(p=>p[2])),lo=zs.length?Math.min(...zs):0,hi=zs.length?Math.max(...zs):0;
+ const pad=Math.max(1,(hi-lo)*.25),span=Math.max(turf.distance([g.w,g.s],[g.e,g.s],{units:'meters'}),turf.distance([g.w,g.s],[g.w,g.n],{units:'meters'}));
+ const bottom=lo-pad-Math.max(2,span*.05),referenceHeight=(lo+hi)/2;
+ const origin=maplibregl.MercatorCoordinate.fromLngLat([(g.w+g.e)/2,(g.s+g.n)/2],referenceHeight),triangles=[],lines=[],groundLines=[];
  const xyz=p=>{const m=maplibregl.MercatorCoordinate.fromLngLat(p,p[2]);return[m.x-origin.x,m.y-origin.y,m.z-origin.z]};
  const add=(a,b,c,color)=>{const p=[a,b,c].map(xyz),u=p[1].map((v,i)=>v-p[0][i]),v=p[2].map((q,i)=>q-p[0][i]);if(Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])<1e-30)return;triangles.push({p,color,center:p[0].map((v,i)=>(v+p[1][i]+p[2][i])/3)})};
  const fan=(p,color)=>{for(let i=1;i+1<p.length;i++)add(p[0],p[i],p[i+1],color)};
@@ -53,8 +56,7 @@ function build(g,parcel,h,isolated=false){
  }
  // Flat triangles coincide with the grade plane and need no second surface.
  if(isolated&&terrain.length){
-  const edges=new Map(),zs=terrain.flatMap(t=>t.map(p=>p[2])),span=Math.max(turf.distance([g.w,g.s],[g.e,g.s],{units:'meters'}),turf.distance([g.w,g.s],[g.w,g.n],{units:'meters'}));
-  const bottom=Math.min(h,...zs)-Math.max(2,span*.05);
+  const edges=new Map();
   for(const t of terrain){
    fan(t.map(p=>[p[0],p[1],bottom]),[.32,.30,.27,1]);
    for(let i=0;i<3;i++){const a=t[i],b=t[(i+1)%3],k=[key(a),key(b)].sort().join('|');const prev=edges.get(k);if(prev)prev.count++;else edges.set(k,{a,b,count:1})}
@@ -70,7 +72,8 @@ function build(g,parcel,h,isolated=false){
   for(const t of turf.tesselate(turf.polygon(rings)).features)fan(t.geometry.coordinates[0].slice(0,3).map(q=>[...q,h]),[1,.90,.58,.10]);
   for(const ring of rings)for(let i=1;i<ring.length;i++)lines.push(xyz([...ring[i-1],h]),xyz([...ring[i],h]));
  }
- return {origin,triangles,lines,groundLines};
+ const frameRadius=Math.max(1e-12,...[g.w,g.e].flatMap(x=>[g.s,g.n].flatMap(y=>[bottom,hi+pad].map(z=>Math.hypot(...xyz([x,y,z]))))));
+ return {origin,triangles,lines,groundLines,frameRadius,reference:parcel,grade:h,lo:lo-pad,hi:hi+pad,bottom};
 }
 function create(map){
  return {id:ID,type:'custom',renderingMode:'3d',data:null,
@@ -111,7 +114,7 @@ function showSolo(map,data){
   const request=()=>{if(solo&&!solo.frame)solo.frame=requestAnimationFrame(()=>{if(solo){solo.frame=0;drawSolo()}})};
   solo.request=request;solo.observer=new ResizeObserver(request);solo.observer.observe(root);
   canvas.focus({preventScroll:true});
-  for(const [title,action]of [['−',()=>solo.zoom=Math.max(.4,solo.zoom/1.2)],['＋',()=>solo.zoom=Math.min(3,solo.zoom*1.2)],['위에서',()=>solo.pitch=0],['시점 초기화',()=>{solo.yaw=-.55;solo.pitch=.9;solo.zoom=1;solo.panX=solo.panY=0}]]){const b=document.createElement('button');b.type='button';b.textContent=title;b.style.cssText='width:auto;min-width:44px;min-height:44px';b.onclick=e=>{e.stopPropagation();action();request()};bar.appendChild(b)}
+  for(const [title,action]of [['−',()=>solo.zoom=Math.max(.4,solo.zoom/1.2)],['＋',()=>solo.zoom=Math.min(3,solo.zoom*1.2)],['위에서',()=>solo.pitch=0],['화면 맞춤',()=>{solo.fitRadius=Math.max(solo.data.frameRadius,...solo.data.triangles.flatMap(t=>t.p.map(p=>Math.hypot(...p))));solo.zoom=1;solo.panX=solo.panY=0}],['시점 초기화',()=>{solo.yaw=-.55;solo.pitch=.9;solo.zoom=1;solo.panX=solo.panY=0;solo.fitRadius=null}]]){const b=document.createElement('button');b.type='button';b.textContent=title;b.style.cssText='width:auto;min-width:44px;min-height:44px';b.onclick=e=>{e.stopPropagation();action();request()};bar.appendChild(b)}
   const distance=()=>{const p=[...solo.points.values()];return p.length===2?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0};
   canvas.onpointerdown=e=>{e.preventDefault();e.stopPropagation();canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);solo.points.set(e.pointerId,{x:e.clientX,y:e.clientY})};
   canvas.onpointermove=e=>{if(!solo.points.has(e.pointerId))return;e.preventDefault();e.stopPropagation();const prev=solo.points.get(e.pointerId),before=distance();solo.points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(solo.points.size===1){solo.yaw-=(e.clientX-prev.x)*.008;solo.pitch=Math.max(0,Math.min(Math.PI/2,solo.pitch-(e.clientY-prev.y)*.006))}else if(before>0)solo.zoom=Math.max(.4,Math.min(3,solo.zoom*distance()/before));request()};
@@ -120,16 +123,22 @@ function showSolo(map,data){
 
   for(const type of ['click','dblclick','mousedown','touchstart','touchmove'])root.addEventListener(type,e=>e.stopPropagation());
  }
- solo.data=data;solo.request();
+ if(solo.data.reference!==data.reference){solo.fitRadius=null;solo.panX=solo.panY=0;solo.zoom=1}solo.data=data;solo.request();
 }
 function drawSolo(){
  const {canvas,root,data,yaw,pitch,zoom}=solo,w=root.clientWidth,h=root.clientHeight;if(!w||!h)return;
  const dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=w*dpr;canvas.height=h*dpr;const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);ctx.fillStyle='#0c1726';ctx.fillRect(0,0,w,h);
- const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),radius=Math.max(...data.triangles.flatMap(t=>t.p.map(p=>Math.hypot(...p)))),scale=Math.min(w*.43,h*.36)/Math.max(radius,1e-12)*zoom;
+ const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),radius=solo.fitRadius||data.frameRadius,scale=Math.min(w*.43,h*.36)/Math.max(radius,1e-12)*zoom;
  const project=p=>{const x=p[0]*cy-p[1]*sy,y=p[0]*sy+p[1]*cy;return[w/2+solo.panX+x*scale,h*.47+solo.panY+(y*cp-p[2]*sp)*scale,y*sp+p[2]*cp]};
  const tris=data.triangles.map(t=>({p:t.p.map(project),color:t.color}));tris.sort((a,b)=>a.p.reduce((v,p)=>v+p[2],0)-b.p.reduce((v,p)=>v+p[2],0));
  for(const t of tris){ctx.beginPath();t.p.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();const c=t.color;ctx.fillStyle=`rgba(${c[0]*255},${c[1]*255},${c[2]*255},${c[3]})`;ctx.fill()}
  const line=(points,color)=>{ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.beginPath();for(let i=0;i<points.length;i+=2){const a=project(points[i]),b=project(points[i+1]);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1])}ctx.stroke()};line(data.groundLines||[],'#d8e4df');line(data.lines,'#ffe48a');
+ // Fixed elevation scale; only its grade marker follows the input.
+ const rx=w-65,rt=130,rb=Math.max(rt+60,h-120),Y=z=>rb-(z-data.lo)/(data.hi-data.lo)*(rb-rt);
+ if(w>260&&h>320){ctx.fillStyle='#0c1726dd';ctx.fillRect(rx-12,rt-28,77,rb-rt+55);ctx.strokeStyle='#75869c';ctx.beginPath();ctx.moveTo(rx,rt);ctx.lineTo(rx,rb);ctx.stroke();ctx.font='11px system-ui';ctx.fillStyle='#b8c6d7';ctx.fillText('표고 m',rx-6,rt-12);
+ for(let i=0;i<=4;i++){const z=data.lo+(data.hi-data.lo)*i/4,y=Y(z);ctx.beginPath();ctx.moveTo(rx-4,y);ctx.lineTo(rx+4,y);ctx.stroke();ctx.fillText(z.toFixed(1),rx+9,y+4)}
+ const gy=Math.max(rt,Math.min(rb,Y(data.grade)));ctx.fillStyle='#ffe48a';ctx.beginPath();ctx.moveTo(rx-10,gy);ctx.lineTo(rx-20,gy-5);ctx.lineTo(rx-20,gy+5);ctx.closePath();ctx.fill();ctx.fillText('계획 '+data.grade.toFixed(1),rx-74,gy-9);
+ }
  ctx.fillStyle='#e2e8f0';ctx.font='bold 14px system-ui';ctx.fillText('필지 지형 모형',18,80);ctx.font='12px system-ui';ctx.fillStyle='#a8b8ca';ctx.fillText('측면은 모형 표현용 · 지층/굴착 깊이를 의미하지 않음',18,101);
 }
 
