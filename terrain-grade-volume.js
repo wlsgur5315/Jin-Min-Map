@@ -105,6 +105,7 @@ function showSolo(map,data){
   solo={root,canvas,data,yaw:-.55,pitch:.9,zoom:1,panX:0,panY:0,frame:0,points:new Map()};
   const request=()=>{if(solo&&!solo.frame)solo.frame=requestAnimationFrame(()=>{if(solo){solo.frame=0;drawSolo()}})};
   solo.request=request;solo.observer=new ResizeObserver(request);solo.observer.observe(root);
+  canvas.focus({preventScroll:true});
   for(const [title,action]of [['−',()=>solo.zoom=Math.max(.4,solo.zoom/1.2)],['＋',()=>solo.zoom=Math.min(3,solo.zoom*1.2)],['위에서',()=>solo.pitch=0],['시점 초기화',()=>{solo.yaw=-.55;solo.pitch=.9;solo.zoom=1;solo.panX=solo.panY=0}]]){const b=document.createElement('button');b.type='button';b.textContent=title;b.style.cssText='width:auto;min-width:44px;min-height:44px';b.onclick=e=>{e.stopPropagation();action();request()};bar.appendChild(b)}
   const distance=()=>{const p=[...solo.points.values()];return p.length===2?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0};
   canvas.onpointerdown=e=>{e.preventDefault();e.stopPropagation();canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);solo.points.set(e.pointerId,{x:e.clientX,y:e.clientY})};
