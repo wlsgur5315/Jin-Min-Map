@@ -34,12 +34,12 @@ function clip(points,h,sign){
  }
  return out;
 }
-function build(g,parcel,h,isolated=false){
+function build(g,parcel,h,isolated=false,basement=null){
  prepare(g,parcel);
  const zs=terrain.flatMap(t=>t.map(p=>p[2])),lo=zs.length?Math.min(...zs):0,hi=zs.length?Math.max(...zs):0;
  const pad=Math.max(1,(hi-lo)*.25),span=Math.max(turf.distance([g.w,g.s],[g.e,g.s],{units:'meters'}),turf.distance([g.w,g.s],[g.w,g.n],{units:'meters'}));
  const bottom=lo-pad-Math.max(2,span*.05),referenceHeight=(lo+hi)/2;
- const origin=maplibregl.MercatorCoordinate.fromLngLat([(g.w+g.e)/2,(g.s+g.n)/2],referenceHeight),triangles=[],lines=[],groundLines=[];
+ const origin=maplibregl.MercatorCoordinate.fromLngLat([(g.w+g.e)/2,(g.s+g.n)/2],referenceHeight),triangles=[],lines=[],groundLines=[],basementLines=[];
  const xyz=p=>{const m=maplibregl.MercatorCoordinate.fromLngLat(p,p[2]);return[m.x-origin.x,m.y-origin.y,m.z-origin.z]};
  const add=(a,b,c,color)=>{const p=[a,b,c].map(xyz),u=p[1].map((v,i)=>v-p[0][i]),v=p[2].map((q,i)=>q-p[0][i]);if(Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])<1e-30)return;triangles.push({p,color,center:p[0].map((v,i)=>(v+p[1][i]+p[2][i])/3)})};
  const fan=(p,color)=>{for(let i=1;i+1<p.length;i++)add(p[0],p[i],p[i+1],color)};
@@ -72,6 +72,18 @@ function build(g,parcel,h,isolated=false){
   for(const t of turf.tesselate(turf.polygon(rings)).features)fan(t.geometry.coordinates[0].slice(0,3).map(q=>[...q,h]),[1,.90,.58,.10]);
   for(const ring of rings)for(let i=1;i<ring.length;i++)lines.push(xyz([...ring[i-1],h]),xyz([...ring[i],h]));
  }
+ // A user-drawn basement footprint is shown as a translucent cutaway below the planned grade.
+ if(basement?.geometry&&Number.isFinite(basement.bottom)&&basement.bottom<h){
+  const bg=basement.geometry,bpolys=bg.type==='Polygon'?[bg.coordinates]:bg.type==='MultiPolygon'?bg.coordinates:[];
+  for(const rings of bpolys){
+   const outer=rings[0]||[];
+   for(let i=1;i<outer.length;i++){
+    const a=outer[i-1],b=outer[i],at=[a[0],a[1],h],bt=[b[0],b[1],h],ab=[a[0],a[1],basement.bottom],bb=[b[0],b[1],basement.bottom];
+    add(at,bt,bb,[.74,.12,.10,.68]);add(at,bb,ab,[.74,.12,.10,.68]);basementLines.push(xyz(at),xyz(bt));
+   }
+   try{for(const t of turf.tesselate(turf.polygon([outer])).features)fan(t.geometry.coordinates[0].slice(0,3).map(q=>[q[0],q[1],basement.bottom]),[.95,.28,.20,.62])}catch(e){}
+  }
+ }
  const frameRadius=Math.max(1e-12,...[g.w,g.e].flatMap(x=>[g.s,g.n].flatMap(y=>[bottom,hi+pad].map(z=>Math.hypot(...xyz([x,y,z]))))));
  return {origin,triangles,lines,groundLines,frameRadius,reference:parcel,grade:h,lo:lo-pad,hi:hi+pad,bottom};
 }
@@ -87,15 +99,15 @@ function create(map){
  render(gl,projection){
   if(!this.data)return;
   const mat=projection?.defaultProjectionData?.mainMatrix||projection?.modelViewProjectionMatrix||projection;if(!mat||mat.length!==16)return;
-  const {origin,triangles,lines}=this.data,M=Array.from(mat);
+  const {origin,triangles,lines,basementLines=[]}=this.data,M=Array.from(mat);
   for(let r=0;r<4;r++)M[12+r]=mat[r]*origin.x+mat[4+r]*origin.y+mat[8+r]*origin.z+mat[12+r];
   const depth=t=>{const p=t.center;return(M[2]*p[0]+M[6]*p[1]+M[10]*p[2]+M[14])/(M[3]*p[0]+M[7]*p[1]+M[11]*p[2]+M[15])};
-  triangles.sort((a,b)=>depth(b)-depth(a));const data=[];for(const t of triangles)for(const p of t.p)data.push(...p,...t.color);const count=data.length/7;for(const p of lines)data.push(...p,1,.9,.49,.8);
+  triangles.sort((a,b)=>depth(b)-depth(a));const data=[];for(const t of triangles)for(const p of t.p)data.push(...p,...t.color);const count=data.length/7;for(const p of lines)data.push(...p,1,.9,.49,.8);const basementLineStart=data.length/7;for(const p of basementLines)data.push(...p,1,.25,.18,.95);
   const old={vao:gl.getParameter(gl.VERTEX_ARRAY_BINDING),buffer:gl.getParameter(gl.ARRAY_BUFFER_BINDING),program:gl.getParameter(gl.CURRENT_PROGRAM),depth:gl.isEnabled(gl.DEPTH_TEST),mask:gl.getParameter(gl.DEPTH_WRITEMASK),cull:gl.isEnabled(gl.CULL_FACE),blend:gl.isEnabled(gl.BLEND),src:gl.getParameter(gl.BLEND_SRC_RGB),dst:gl.getParameter(gl.BLEND_DST_RGB),sa:gl.getParameter(gl.BLEND_SRC_ALPHA),da:gl.getParameter(gl.BLEND_DST_ALPHA)};
   // Draw through the opaque base map so below-ground cut surfaces remain visible.
   gl.useProgram(this.program);gl.bindVertexArray(this.vao);gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(this.p);gl.vertexAttribPointer(this.p,3,gl.FLOAT,false,28,0);gl.enableVertexAttribArray(this.c);gl.vertexAttribPointer(this.c,4,gl.FLOAT,false,28,12);gl.uniformMatrix4fv(this.matrix,false,new Float32Array(M));
-  gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.TRIANGLES,0,count);gl.drawArrays(gl.LINES,count,lines.length);
+  gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.TRIANGLES,0,count);gl.drawArrays(gl.LINES,count,lines.length+basementLines.length);
   gl.bindVertexArray(old.vao);gl.bindBuffer(gl.ARRAY_BUFFER,old.buffer);gl.useProgram(old.program);gl.depthMask(old.mask);for(const [cap,on]of [[gl.DEPTH_TEST,old.depth],[gl.CULL_FACE,old.cull],[gl.BLEND,old.blend]])on?gl.enable(cap):gl.disable(cap);gl.blendFuncSeparate(old.src,old.dst,old.sa,old.da);
  },
  onRemove(m,gl){gl.deleteBuffer(this.buffer);gl.deleteVertexArray(this.vao);gl.deleteProgram(this.program)}
@@ -132,7 +144,7 @@ function drawSolo(){
  const project=p=>{const x=p[0]*cy-p[1]*sy,y=p[0]*sy+p[1]*cy;return[w/2+solo.panX+x*scale,h*.47+solo.panY+(y*cp-p[2]*sp)*scale,y*sp+p[2]*cp]};
  const tris=data.triangles.map(t=>({p:t.p.map(project),color:t.color}));tris.sort((a,b)=>a.p.reduce((v,p)=>v+p[2],0)-b.p.reduce((v,p)=>v+p[2],0));
  for(const t of tris){ctx.beginPath();t.p.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();const c=t.color;ctx.fillStyle=`rgba(${c[0]*255},${c[1]*255},${c[2]*255},${c[3]})`;ctx.fill()}
- const line=(points,color)=>{ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.beginPath();for(let i=0;i<points.length;i+=2){const a=project(points[i]),b=project(points[i+1]);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1])}ctx.stroke()};line(data.groundLines||[],'#d8e4df');line(data.lines,'#ffe48a');
+ const line=(points,color)=>{ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.beginPath();for(let i=0;i<points.length;i+=2){const a=project(points[i]),b=project(points[i+1]);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1])}ctx.stroke()};line(data.groundLines||[],'#d8e4df');line(data.lines,'#ffe48a');line(data.basementLines||[],'#ff705f');
  // Fixed elevation scale; only its grade marker follows the input.
  const rx=w-65,rt=130,rb=Math.max(rt+60,h-120),Y=z=>rb-(z-data.lo)/(data.hi-data.lo)*(rb-rt);
  if(w>260&&h>320){ctx.fillStyle='#0c1726dd';ctx.fillRect(rx-12,rt-28,77,rb-rt+55);ctx.strokeStyle='#75869c';ctx.beginPath();ctx.moveTo(rx,rt);ctx.lineTo(rx,rb);ctx.stroke();ctx.font='11px system-ui';ctx.fillStyle='#b8c6d7';ctx.fillText('표고 m',rx-6,rt-12);
@@ -154,7 +166,7 @@ window.JinTerrainVolume={
   solo.zoom=Math.max(.4,Math.min(3,solo.zoom*Math.pow(2,zoom*1.2*dt*speed)));
   solo.request();
  },
- update(map,g,parcel,h,isolated=false){const data=build(g,parcel,h,isolated);if(isolated){if(map.getLayer(ID))map.removeLayer(ID);layer=null;showSolo(map,data);return}closeSolo();if(!map.getLayer(ID)){layer=create(map);map.addLayer(layer)}layer.data=data;map.triggerRepaint()},
+ update(map,g,parcel,h,isolated=false,basement=null){const data=build(g,parcel,h,isolated,basement);if(isolated){if(map.getLayer(ID))map.removeLayer(ID);layer=null;showSolo(map,data);return}closeSolo();if(!map.getLayer(ID)){layer=create(map);map.addLayer(layer)}layer.data=data;map.triggerRepaint()},
  clear(map){closeSolo();if(map.getLayer(ID))map.removeLayer(ID);layer=null;map.triggerRepaint()},
  build
 };
