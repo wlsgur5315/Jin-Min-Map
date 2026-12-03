@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.12.0/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@5.12.0/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/@turf/turf@7.2.0/turf.min.js"></script>
-<script src="terrain-grade-volume.js?v=2026.12.03-01"></script>
+<script src="terrain-grade-volume.js?v=2026.12.03-02"></script>
 <style>
 *{box-sizing:border-box}html,body,#map,#scanMap,#vworld{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Pretendard,"Noto Sans KR",Arial,sans-serif;background:#020617;color:#f8fafc}#scanMap{position:absolute;inset:0;z-index:0;opacity:.001;pointer-events:none}#map{position:absolute;inset:0;z-index:1}#vworld{position:absolute;inset:0;display:none;background:#06111f;z-index:6}.top{position:absolute;z-index:20;left:18px;top:18px;background:rgba(5,12,24,.88);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px 17px;backdrop-filter:blur(15px)}.top h1{font-size:20px;margin:0}.top p{font-size:10.5px;color:#a8b3c5;margin:5px 0 0}.version{display:inline-flex;margin-left:8px;padding:3px 7px;border-radius:999px;background:#1e293b;border:1px solid #475569;color:#cbd5e1;font-size:9px;font-weight:800}.panel{position:absolute;z-index:20;right:18px;top:18px;width:380px;max-height:calc(100vh - 36px);overflow:auto;background:rgba(7,15,29,.92);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:16px;backdrop-filter:blur(16px)}.sec+.sec{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1)}.ttl{font-size:11px;font-weight:800;margin-bottom:8px}.hint,.privacy{font-size:10px;color:#9eacc0;line-height:1.55}select,input,button{width:100%;padding:9px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:#111d31;color:#f8fafc;font-size:11px}button{cursor:pointer;font-weight:750}.row{display:flex;gap:7px;margin-top:7px}.primary{background:#2563eb}.precise{background:#0f766e}.smartBtn{background:#143b35;border-color:#34d399}.refreshBtn{background:#172554;border-color:#60a5fa}.status{display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-size:10px;background:#ffffff0a;border:1px solid #ffffff12;padding:10px;border-radius:10px}.selected{font-size:10px;line-height:1.65;background:#ffffff0a;border:1px solid #ffffff12;padding:10px;border-radius:10px}.message{position:absolute;z-index:21;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(3,9,18,.9);border:1px solid #ffffff18;padding:10px 15px;border-radius:999px;font-size:10.5px;white-space:nowrap;max-width:82vw;overflow:hidden;text-overflow:ellipsis}.bar{position:absolute;z-index:22;left:50%;bottom:64px;transform:translateX(-50%);width:min(420px,70vw);height:4px;background:#ffffff18;display:none}.bar.on{display:block}.bar i{display:block;height:100%;width:30%;background:#60a5fa;animation:load 1s infinite}@keyframes load{0%{transform:translateX(-100%)}100%{transform:translateX(430%)}}.badge{display:inline-flex;gap:6px;align-items:center;margin-top:8px;color:#86efac;font-size:9.5px}.dot{width:7px;height:7px;border-radius:50%;background:#22c55e}.legend{display:grid;gap:5px;font-size:9.5px;color:#9eacc0}.legend span{display:flex;gap:7px;align-items:center}.sw{width:13px;height:9px;border-radius:2px}.high{background:#438de0}.mid{background:#6f99c9}.low{background:#9aa9b8}.osm{background:#2dd4bf}.facility{background:#f59e0b}.modebox{padding:10px;border-radius:11px;background:#071a1a;border:1px solid #134e4a}.modeState{font-size:10px;color:#86efac;margin-top:4px}.vbadge{position:absolute;left:18px;bottom:18px;z-index:19;display:none;background:rgba(6,78,59,.93);border:1px solid #34d399;border-radius:12px;padding:9px 12px;font-size:10px}@media(max-width:760px){.panel{left:12px;right:12px;top:auto;bottom:12px;width:auto;max-height:44vh}.top{left:12px;top:12px}.top p{display:none}.message{bottom:47vh}}
 
@@ -344,7 +344,7 @@ body.screen-ui{--screen-width:360px;--screen-top:66px;--screen-bottom:60px}
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
   <label style="font-size:10px;color:#cbd5e1">지하층 수<input id="terrainBasementFloors" type="number" min="1" max="10" step="1" value="1" aria-label="지하층 수" style="display:block;margin-top:4px"></label>
   <label style="font-size:10px;color:#cbd5e1">층고 (m)<input id="terrainBasementStoryHeight" type="number" min="1.8" max="6" step="0.1" value="3.2" aria-label="지하층 층고" style="display:block;margin-top:4px"></label>
-  <label style="grid-column:1 / -1;font-size:10px;color:#cbd5e1">굴착 면적 (m²)<input id="terrainBasementArea" type="number" min="1" step="1" aria-label="지하층 굴착 면적" style="display:block;margin-top:4px"></label>
+  <div style="grid-column:1 / -1"><button type="button" id="terrainBasementAdd" style="width:100%;min-height:42px;margin-top:2px;border-color:#f87171;background:#7f1d1d66">지하층 추가 · 굴착 평면 그리기</button><div class="hint" style="margin-top:5px">건물 배치처럼 필지 위에서 드래그해 굴착 범위를 지정합니다.</div><label style="display:block;font-size:10px;color:#cbd5e1;margin-top:7px">지하 굴착 면적 (m²)<input id="terrainBasementArea" type="number" min="1" step="0.1" readonly aria-label="지하층 굴착 면적 · 도형에서 계산" style="display:block;margin-top:4px;opacity:.85"></label></div>
  </div>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
   <div style="padding:7px;border-radius:8px;background:#ffffff0a"><div class="hint">계획 지반고</div><b id="terrainBasementGradeLevel">—</b></div>
@@ -713,10 +713,10 @@ body.screen-ui{--screen-width:360px;--screen-top:66px;--screen-bottom:60px}
 
 <div id="editDrawModal" style="display:none;position:fixed;z-index:200;inset:0;background:#030712ee;padding:8px;align-items:center;justify-content:center;overflow-y:auto">
  <div style="width:min(540px,100%);max-height:calc(100dvh - 16px);overflow-y:auto;background:#101f33;border:1px solid #64748b;border-radius:14px;padding:10px;color:#e2e8f0">
- <div class="row" style="justify-content:space-between"><b>직사각형 건물 그리기</b><button id="editCloseDraw">닫기</button></div>
- <p style="font-size:12px">새 건물의 바닥 면적만 그리는 창입니다. 높이를 정해 추가한 뒤 배치 캔버스에서 이동할 수 있습니다.</p>
+ <div class="row" style="justify-content:space-between"><b id="editDrawTitle">직사각형 건물 그리기</b><button id="editCloseDraw">닫기</button></div>
+ <p id="editDrawGuide" style="font-size:12px">새 건물의 바닥 면적만 그리는 창입니다. 높이를 정해 추가한 뒤 배치 캔버스에서 이동할 수 있습니다.</p>
  <canvas id="editDrawCanvas" width="580" height="400" style="display:block;width:100%;height:auto;max-width:100%;background:#071527;touch-action:none;cursor:crosshair;border:1px solid #475569;border-radius:8px"></canvas>
- <div style="display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;margin-top:8px"><span style="color:#cbd5e1">■ 기존 건물</span><span style="color:#93c5fd">■ 사용자 건물</span><span style="color:#fdba74">■ 새로 그리는 건물</span></div>
+ <div style="display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;margin-top:8px"><span style="color:#cbd5e1">■ 기존 건물</span><span style="color:#93c5fd">■ 사용자 건물</span><span id="editDrawLegendNew" style="color:#fdba74">■ 새로 그리는 건물</span></div>
  <div id="editDrawContext" class="hint" role="status"></div>
  <div id="editDrawDims" style="font-size:13px;margin:8px 0">마우스 또는 터치로 드래그하세요.</div>
  <div class="row"><button id="editSizeInCanvas">치수 입력으로 전환</button><button id="editConfirmDraw" class="primary">치수 확인 · 다음</button></div>
@@ -829,7 +829,7 @@ async function solarThreeDemoOpen(){
 document.getElementById('solarThreeDemoOpen')?.addEventListener('click',solarThreeDemoOpen);
 document.getElementById('solarThreeDemoClose')?.addEventListener('click',()=>{SOLAR_THREE_STATE?.stop();document.getElementById('solarThreeDemo').style.display='none'});
 
-const APP_VERSION='v2026.12.03-01',STYLE_URL='https://tiles.openfreemap.org/styles/liberty';
+const APP_VERSION='v2026.12.03-02',STYLE_URL='https://tiles.openfreemap.org/styles/liberty';
 document.getElementById('appVersion').textContent=APP_VERSION;document.title='Jinju3D Local · '+APP_VERSION;
 const FALLBACK_STYLE={version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors'}},layers:[{id:'osm',type:'raster',source:'osm'}]};
 let DISTRICTS=null,CITY=null,MANIFEST=null,selectedDistrict=null,selectedId='',detailReady=false,currentBuildings=null,currentParcels=null,currentParcelGrid=null,smartOsm=true,precisionMode=false,vworldMap=null,scanSourceName=null,scanToken=0,REGISTER_INDEX=null,REGISTER_READY=false,REGISTER_LOADING=null,registerMatchedGis=0;
@@ -1847,7 +1847,7 @@ function terrainReviewInitGradeControls(lo,hi){
  if(!Number.isFinite(TERRAIN_REVIEW_GRADE))TERRAIN_REVIEW_GRADE=Math.round(((lo+hi)/2)*10)/10;
  TERRAIN_REVIEW_GRADE=Math.max(min,Math.min(max,TERRAIN_REVIEW_GRADE));range.value=number.value=TERRAIN_REVIEW_GRADE.toFixed(1);controls.hidden=!TERRAIN_REVIEW_ACTIVE;
 }
-let TERRAIN_GRADE_SOLO=false;
+let TERRAIN_GRADE_SOLO=false,TERRAIN_BASEMENT_PLACEMENT=false,TERRAIN_BASEMENT_FOOTPRINT=null,TERRAIN_BASEMENT_DRAW_CONTEXT=null;
 function terrainGradeSoloChanged(enabled){
  TERRAIN_GRADE_SOLO=enabled;
  $('terrainSoloOn').setAttribute('aria-pressed',String(enabled));$('terrainSoloOff').setAttribute('aria-pressed',String(!enabled));
@@ -1876,8 +1876,41 @@ function terrainReviewUpdateBasementEstimate(grade,parcel){
  $('terrainBasementGradeLevel').textContent='EL. '+grade.toFixed(1)+' m';$('terrainBasementBottomLevel').textContent='EL. '+bottom.toFixed(1)+' m';$('terrainBasementDepth').textContent=depth.toFixed(1)+' m';$('terrainBasementVolume').textContent=fmt(volume);
  $('terrainBasementNote').textContent='계산 기준: 계획 지반고 EL. '+grade.toFixed(1)+' m − 지하 '+floors+'층 × 층고 '+storyHeight.toFixed(1)+' m · 굴착 면적 '+fmt(area)+' m². 수직 굴착 기준의 개략 추정이며 기초·흙막이·사면은 미반영입니다.';
 }
+function terrainBasementRestoreDrawContext(){
+ const previous=TERRAIN_BASEMENT_DRAW_CONTEXT;TERRAIN_BASEMENT_DRAW_CONTEXT=null;TERRAIN_BASEMENT_PLACEMENT=false;EDIT_DRAG_START=null;
+ EDIT_PARCEL=previous?.parcel||null;EDIT_RECT=previous?.rect||null;
+ $('editDrawTitle').textContent='직사각형 건물 그리기';$('editDrawGuide').textContent='새 건물의 바닥 면적만 그리는 창입니다. 높이를 정해 추가한 뒤 배치 캔버스에서 이동할 수 있습니다.';
+ $('editDrawLegendNew').textContent='■ 새로 그리는 건물';$('editConfirmDraw').textContent='치수 확인 · 다음';$('editSizeInCanvas').hidden=false;
+}
+function terrainBasementStartPlacement(){
+ if(!TERRAIN_REVIEW_ACTIVE||!SELECTED_PARCEL||!$('terrainGradeEnabled')?.checked){workspaceStatus('표고검토와 계획 지반고 미리보기를 켠 뒤 지하층을 추가할 수 있습니다.');return}
+ TERRAIN_BASEMENT_DRAW_CONTEXT={parcel:EDIT_PARCEL?JSON.parse(JSON.stringify(EDIT_PARCEL)):null,rect:EDIT_RECT?JSON.parse(JSON.stringify(EDIT_RECT)):null};
+ TERRAIN_BASEMENT_PLACEMENT=true;EDIT_PARCEL=JSON.parse(JSON.stringify(SELECTED_PARCEL));EDIT_RECT=null;EDIT_DRAG_START=null;EDIT_BOX=editCanvasBounds();
+ $('editDrawTitle').textContent='지하층 굴착 평면 그리기';$('editDrawGuide').textContent='건물 배치와 같이 필지 안에서 드래그해 지하층 굴착 평면을 지정하세요. 기존 건물은 참고용으로 표시됩니다.';
+ $('editDrawLegendNew').textContent='■ 지하층 굴착 범위';$('editConfirmDraw').textContent='굴착 범위 확정';$('editSizeInCanvas').hidden=true;
+ $('editDrawModal').style.display='flex';editRenderCanvas();
+}
+function terrainBasementCommitDraw(){
+ if(!TERRAIN_BASEMENT_PLACEMENT)return false;
+ if(!EDIT_PARCEL||!EDIT_RECT){$('editDrawDims').textContent='먼저 굴착 범위를 드래그해 그리세요.';return false}
+ const area=turf.area(EDIT_RECT);
+ if(!(area>=1)){ $('editDrawDims').textContent='굴착 범위를 1m² 이상으로 지정하세요.';return false}
+ if(!editModelFits(EDIT_RECT,EDIT_PARCEL)){$('editDrawDims').textContent='굴착 범위가 필지 경계 밖입니다. 다시 그려 주세요.';return false}
+ TERRAIN_BASEMENT_FOOTPRINT=JSON.parse(JSON.stringify(EDIT_RECT));
+ const areaInput=$('terrainBasementArea');areaInput.value=area.toFixed(1);areaInput.dataset.manual='true';
+ $('terrainBasementAdd').textContent='굴착 범위 수정 · 다시 그리기';
+ $('editDrawModal').style.display='none';$('editSizeModal').style.display='none';
+ terrainBasementRestoreDrawContext();
+ terrainReviewUpdateGradePreview();
+ workspaceStatus('지하층 굴착 범위를 추가했습니다 · '+area.toFixed(1)+'㎡');
+ return true;
+}
+function terrainBasementCancelDraw(){
+ if(!TERRAIN_BASEMENT_PLACEMENT)return;
+ $('editDrawModal').style.display='none';$('editSizeModal').style.display='none';terrainBasementRestoreDrawContext();
+}
 function terrainReviewUpdateGradePreview(){
- if(!$('terrainGradeEnabled')?.checked){window.JinTerrainVolume?.clear(map);if(map.getLayer('terrain-review-raster-layer'))map.setPaintProperty('terrain-review-raster-layer','raster-opacity',.84);try{if(map.getLayer('terrain-review-grade-layer'))map.setLayoutProperty('terrain-review-grade-layer','visibility','none')}catch(e){}terrainReviewSetData('terrain-review-grade-labels',{type:'FeatureCollection',features:[]});return}const grid=TERRAIN_REVIEW_ELEVATION_GRID,grade=Number(TERRAIN_REVIEW_GRADE);if(!TERRAIN_REVIEW_ACTIVE||!grid||!Number.isFinite(grade))return;terrainReviewUpdateBasementEstimate(grade,SELECTED_PARCEL);
+ if(!$('terrainGradeEnabled')?.checked){window.JinTerrainVolume?.clear(map);if(map.getLayer('terrain-review-raster-layer'))map.setPaintProperty('terrain-review-raster-layer','raster-opacity',.84);try{if(map.getLayer('terrain-review-grade-layer'))map.setLayoutProperty('terrain-review-grade-layer','visibility','none')}catch(e){}terrainReviewSetData('terrain-review-grade-labels',{type:'FeatureCollection',features:[]});return}const grid=TERRAIN_REVIEW_ELEVATION_GRID,grade=Number(TERRAIN_REVIEW_GRADE);if(!TERRAIN_REVIEW_ACTIVE||!grid||!Number.isFinite(grade))return;terrainReviewUpdateBasementEstimate(grade,SELECTED_PARCEL);terrainReviewUpdateBasementEstimate(grade,SELECTED_PARCEL);
  const {w,s,e,n,gridN,values}=grid,size=256,canvas=document.createElement('canvas');canvas.width=canvas.height=size;const ctx=canvas.getContext('2d');if(!ctx)return;
  const image=ctx.createImageData(size,size),zGrid=new Float32Array(size*size);zGrid.fill(NaN);const near=[244,211,94],cut=[220,85,76],fill=[57,123,213];
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
@@ -1902,7 +1935,7 @@ function terrainReviewUpdateGradePreview(){
  try{
   map.setLayoutProperty('terrain-review-grade-layer','visibility','none');
   map.setPaintProperty('terrain-review-raster-layer','raster-opacity',.12);
-  window.JinTerrainVolume.update(map,grid,SELECTED_PARCEL,grade,TERRAIN_GRADE_SOLO);
+  const floors=Math.max(1,Math.min(10,Math.round(Number($('terrainBasementFloors').value)||1))),storyHeight=Math.max(1.8,Math.min(6,Number($('terrainBasementStoryHeight').value)||3.2)),basement=TERRAIN_BASEMENT_FOOTPRINT?{geometry:TERRAIN_BASEMENT_FOOTPRINT.geometry,bottom:grade-floors*storyHeight}:null;window.JinTerrainVolume.update(map,grid,SELECTED_PARCEL,grade,TERRAIN_GRADE_SOLO,basement);
  }catch(error){console.error('계획고 입체 미리보기',error);window.JinTerrainVolume?.clear(map);map.setPaintProperty('terrain-review-raster-layer','raster-opacity',.84);$('terrainGradeStatus').textContent='입체 미리보기를 표시하지 못했습니다. 검토를 다시 실행해 주세요.';return} 
  const extremes={cut:null,fill:null};for(let gy=0;gy<gridN;gy++)for(let gx=0;gx<gridN;gx++){const z=values[gy*gridN+gx];if(!Number.isFinite(z))continue;const p=[w+(e-w)*gx/(gridN-1),n-(n-s)*gy/(gridN-1)];try{if(!turf.booleanPointInPolygon(turf.point(p),SELECTED_PARCEL))continue}catch(err){continue}const d=z-grade;if(d>.22&&(!extremes.cut||d>extremes.cut.d))extremes.cut={p,d};if(d<-.22&&(!extremes.fill||d<extremes.fill.d))extremes.fill={p,d}}
  terrainReviewSetData('terrain-review-grade-labels',{type:'FeatureCollection',features:[extremes.fill&&{type:'Feature',properties:{label:'성토 '+Math.abs(extremes.fill.d).toFixed(1)+'m',color:'#b6e2ff'},geometry:{type:'Point',coordinates:extremes.fill.p}},extremes.cut&&{type:'Feature',properties:{label:'절토 '+extremes.cut.d.toFixed(1)+'m',color:'#ffd0c6'},geometry:{type:'Point',coordinates:extremes.cut.p}}].filter(Boolean)});
@@ -2005,7 +2038,7 @@ function terrainReviewStart(){
    try{map.setLayoutProperty(id,'visibility','none')}catch(e){}
   }
  }
- TERRAIN_REVIEW_ACTIVE=true;$('terrainBasementArea').dataset.manual='false';TERRAIN_SECTION_ENDPOINTS=null;TERRAIN_SECTION_MANUAL=false;TERRAIN_REVIEW_STATS=null;TERRAIN_REVIEW_ELEVATION_GRID=null;TERRAIN_REVIEW_CONTOUR_STEP=null;$('terrainGradeControls').hidden=false;$('terrainGradeEnabled').checked=false;$('terrainGradeInputs').hidden=true;$('terrainSectionReset').hidden=true;const button=$('terrainReviewToggle');button.textContent='검토 종료';button.setAttribute('aria-pressed','true');button.style.background='#9f312d';button.style.borderColor='#f87171';
+ TERRAIN_REVIEW_ACTIVE=true;TERRAIN_BASEMENT_FOOTPRINT=null;TERRAIN_BASEMENT_PLACEMENT=false;$('terrainBasementArea').dataset.manual='false';$('terrainBasementArea').value='';$('terrainBasementAdd').textContent='지하층 추가 · 굴착 평면 그리기';TERRAIN_SECTION_ENDPOINTS=null;TERRAIN_SECTION_MANUAL=false;TERRAIN_REVIEW_STATS=null;TERRAIN_REVIEW_ELEVATION_GRID=null;TERRAIN_REVIEW_CONTOUR_STEP=null;$('terrainGradeControls').hidden=false;$('terrainGradeEnabled').checked=false;$('terrainGradeInputs').hidden=true;$('terrainSectionReset').hidden=true;const button=$('terrainReviewToggle');button.textContent='검토 종료';button.setAttribute('aria-pressed','true');button.style.background='#9f312d';button.style.borderColor='#f87171';
  terrainReviewSchedule()
 }
 function terrainReviewStop(silent=false){
@@ -4543,9 +4576,9 @@ function editRenderCanvas({placement=false}={}){
  }catch(e){}}
  g.restore();
  if(placement){const labels=editPlacementDrawMeasures(g,c,analysis);editPlacementDrawDimensions(g,c,analysis?.feature,labels);return}
- $('editDrawContext').textContent='기존 건물 '+existing.length+'동 표시 · 숨긴 건물은 제외합니다.';
- if(EDIT_RECT){shape(EDIT_RECT,'#ea580c88','#fdba74');const [w,h]=editRectMeters(EDIT_RECT);$('editDrawDims').textContent='가로 '+w.toFixed(2)+'m × 세로 '+h.toFixed(2)+'m · 면적 '+(w*h).toFixed(1)+'㎡';}
- else $('editDrawDims').textContent='마우스 또는 터치로 드래그하세요.';
+ $('editDrawContext').textContent=TERRAIN_BASEMENT_PLACEMENT?'필지 경계 안에서 굴착할 평면을 그리세요.':('기존 건물 '+existing.length+'동 표시 · 숨긴 건물은 제외합니다.');
+ if(EDIT_RECT){shape(EDIT_RECT,TERRAIN_BASEMENT_PLACEMENT?'#ef444477':'#ea580c88',TERRAIN_BASEMENT_PLACEMENT?'#fb7185':'#fdba74');const [w,h]=editRectMeters(EDIT_RECT),area=turf.area(EDIT_RECT);$('editDrawDims').textContent='가로 '+w.toFixed(2)+'m × 세로 '+h.toFixed(2)+'m · 면적 '+area.toFixed(1)+'㎡';}
+ else $('editDrawDims').textContent=TERRAIN_BASEMENT_PLACEMENT?'드래그해 굴착 영역을 그리세요.':'마우스 또는 터치로 드래그하세요.';
 }
 function editResizePlacementCanvas(){
  if($('editPlacementModal')?.style.display!=='flex')return false;
@@ -4762,6 +4795,7 @@ function editCreateFromSize(){
  EDIT_BOX=editCanvasBounds();
  if($('editSizeShape').value==='l'){const p=editReadSizeLParams();if(!editLValid(p)){$('editSizeStatus').textContent='날개 폭은 0.5m 이상, 전체 가로·세로보다 작아야 합니다.';return}EDIT_RECT=editLGeometry(turf.centroid(EDIT_PARCEL).geometry.coordinates,p)}else editSizedRectangle();
  if(!EDIT_RECT||!editModelFits(EDIT_RECT,EDIT_PARCEL)){$('editSizeStatus').textContent='입력한 크기는 필지 중앙에 들어가지 않습니다. 크기를 줄이거나 직접 그리기를 사용하세요.';return}
+ if(TERRAIN_BASEMENT_PLACEMENT){terrainBasementCommitDraw();return}
  $('editHeightConfirm').value=h;editCommitModel();
 }
 function setupPlacementKeyboard(){
@@ -5173,10 +5207,11 @@ function editModelSummary(){
  el.textContent=editModelLabel(model)+(editIsLShape(model)?' · L자형 · 전체 가로 ':' · 가로 ')+dims[0].toFixed(2)+'m · 세로 '+dims[1].toFixed(2)+'m · 높이 '+h.toFixed(2)+'m · 바닥면적 '+turf.area(model).toFixed(1)+'㎡ · 전체 '+models.length+'동';
 }
 function editNextHeight(){
- if(!EDIT_PARCEL||!EDIT_RECT){editNotice('직사각형을 먼저 그리세요.');return}
+ if(!EDIT_PARCEL||!EDIT_RECT){$('editDrawDims').textContent=TERRAIN_BASEMENT_PLACEMENT?'굴착 범위를 먼저 그리세요.':'직사각형을 먼저 그리세요.';return}
  const dims=editRectMeters(EDIT_RECT);
  if(dims[0]<0.5||dims[1]<0.5){$('editDrawDims').textContent='가로와 세로를 0.5m 이상 그리세요.';return}
  if(!editModelFits(EDIT_RECT,EDIT_PARCEL)){$('editDrawDims').textContent='필지 경계 밖입니다. 직사각형을 다시 그려 주세요.';return}
+ if(TERRAIN_BASEMENT_PLACEMENT){terrainBasementCommitDraw();return}
  $('editConfirmDimensions').textContent='가로 '+dims[0].toFixed(2)+'m · 세로 '+dims[1].toFixed(2)+'m · 면적 '+(dims[0]*dims[1]).toFixed(1)+'㎡';
  $('editHeightConfirm').value=$('editHeight').value;
  $('editDrawModal').style.display='none';$('editHeightModal').style.display='flex';
@@ -5204,6 +5239,7 @@ function setupBuildingEditor(){
  $('editApplySelected').addEventListener('click',editApplySelected);
  $('editOpenPlacement').onclick=editOpenPlacement;
  $('editOpenDraw').onclick=editOpenDraw;$('editOpenSize').onclick=()=>editOpenSize();$('editOpenL').onclick=()=>editOpenSize('l');
+ $('terrainBasementAdd').addEventListener('click',terrainBasementStartPlacement);
  $('editOpenPolygon').onclick=()=>editPolygonOpen();
  $('editSizeRectangle').onclick=()=>{$('editSizeShape').value='rectangle';editUpdateSizeShapePreview()};
  $('editSizeLShape').onclick=()=>{$('editSizeShape').value='l';editUpdateSizeShapePreview()};
@@ -5212,9 +5248,9 @@ function setupBuildingEditor(){
  setupPolygonEditor();
  setupSolarBuildingPicker();
  $('editCreateSize').onclick=editCreateFromSize;
- $('editCloseDraw').onclick=()=>{$('editDrawModal').style.display='none';EDIT_DRAG_START=null};
+ $('editCloseDraw').onclick=()=>{if(TERRAIN_BASEMENT_PLACEMENT){terrainBasementCancelDraw();return}$('editDrawModal').style.display='none';EDIT_DRAG_START=null};
  $('editSizeInCanvas').onclick=()=>{$('editDrawModal').style.display='none';EDIT_DRAG_START=null;editOpenSize()};
- $('editSizeClose').onclick=()=>{$('editSizeModal').style.display='none';workspaceCancelPlacement()};
+ $('editSizeClose').onclick=()=>{if(TERRAIN_BASEMENT_PLACEMENT){terrainBasementCancelDraw();return}$('editSizeModal').style.display='none';workspaceCancelPlacement()};
  $('editConfirmDraw').onclick=editNextHeight;
  $('editHeightBack').onclick=()=>{$('editHeightModal').style.display='none';$('editDrawModal').style.display='flex';editRenderCanvas()};
  $('editHeightCreate').onclick=editCommitModel;
