@@ -830,7 +830,7 @@ async function solarThreeDemoOpen(){
 document.getElementById('solarThreeDemoOpen')?.addEventListener('click',solarThreeDemoOpen);
 document.getElementById('solarThreeDemoClose')?.addEventListener('click',()=>{SOLAR_THREE_STATE?.stop();document.getElementById('solarThreeDemo').style.display='none'});
 
-const APP_VERSION='v2026.12.08-01',STYLE_URL='https://tiles.openfreemap.org/styles/liberty';
+const APP_VERSION='v2026.12.08-02',STYLE_URL='https://tiles.openfreemap.org/styles/liberty';
 document.getElementById('appVersion').textContent=APP_VERSION;document.title='Jinju3D Local · '+APP_VERSION;
 const FALLBACK_STYLE={version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors'}},layers:[{id:'osm',type:'raster',source:'osm'}]};
 let DISTRICTS=null,CITY=null,MANIFEST=null,selectedDistrict=null,selectedId='',detailReady=false,currentBuildings=null,currentParcels=null,currentParcelGrid=null,smartOsm=true,precisionMode=false,vworldMap=null,scanSourceName=null,scanToken=0,REGISTER_INDEX=null,REGISTER_READY=false,REGISTER_LOADING=null,registerMatchedGis=0;
@@ -4613,8 +4613,8 @@ function editRenderCanvas({placement=false}={}){
   const pts=TERRAIN_BASEMENT_POINTS.map(editLngLatToXY);if(pts.length){g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));if(pts.length>=3){g.closePath();g.fillStyle='#ef444477';g.fill()}g.lineWidth=3;g.strokeStyle='#fb7185';g.stroke();for(const p of pts){g.beginPath();g.arc(p[0],p[1],5,0,Math.PI*2);g.fillStyle='#ffe4e6';g.fill();g.strokeStyle='#be123c';g.stroke()}}
   const area=TERRAIN_BASEMENT_POINTS.length>=3?(()=>{try{return turf.area(turf.polygon([[...TERRAIN_BASEMENT_POINTS,TERRAIN_BASEMENT_POINTS[0]]]))}catch(e){return 0}})():0;$('editDrawDims').textContent='꼭짓점 '+pts.length+'개'+(area?' · 면적 '+area.toFixed(1)+'㎡':'');return;
  }
- $('editDrawContext').textContent=TERRAIN_BASEMENT_PLACEMENT?(TERRAIN_BASEMENT_POSITIONING?'굴착 평면을 끌어 이동하고 15° 회전 버튼으로 방향을 조정하세요.':'필지 경계 안에서 굴착할 평면을 그리세요.'):'기존 건물 '+existing.length+'동 표시 · 숨긴 건물은 제외합니다.';
- if(EDIT_RECT){shape(EDIT_RECT,TERRAIN_BASEMENT_PLACEMENT?'#ef444477':'#ea580c88',TERRAIN_BASEMENT_PLACEMENT?'#fb7185':'#fdba74');const [w,h]=editRectMeters(EDIT_RECT),area=turf.area(EDIT_RECT);$('editDrawDims').textContent='가로 '+w.toFixed(2)+'m × 세로 '+h.toFixed(2)+'m · 면적 '+area.toFixed(1)+'㎡';}
+ $('editDrawContext').textContent=TERRAIN_BASEMENT_PLACEMENT?(TERRAIN_BASEMENT_POSITIONING?'끌어서 이동 · WASD/방향키 이동 · Q/E 회전 · Shift 빠른 이동':'필지 경계 안에서 굴착할 평면을 그리세요.'):'기존 건물 '+existing.length+'동 표시 · 숨긴 건물은 제외합니다.';
+ if(EDIT_RECT){shape(EDIT_RECT,TERRAIN_BASEMENT_PLACEMENT?'#ef444477':'#ea580c88',TERRAIN_BASEMENT_PLACEMENT?'#fb7185':'#fdba74');const [w,h]=editRectMeters(EDIT_RECT),area=turf.area(EDIT_RECT),outside=TERRAIN_BASEMENT_POSITIONING&&!editModelFits(EDIT_RECT,EDIT_PARCEL);$('editDrawDims').textContent='가로 '+w.toFixed(2)+'m × 세로 '+h.toFixed(2)+'m · 면적 '+area.toFixed(1)+'㎡'+(outside?' · 필지 밖':'');}
  else $('editDrawDims').textContent=TERRAIN_BASEMENT_PLACEMENT?'드래그해 굴착 영역을 그리세요.':'마우스 또는 터치로 드래그하세요.';
 }
 function editResizePlacementCanvas(){
@@ -4834,16 +4834,24 @@ function editCreateFromSize(){
  EDIT_BOX=editCanvasBounds();
  if($('editSizeShape').value==='l'){const p=editReadSizeLParams();if(!editLValid(p)){$('editSizeStatus').textContent='날개 폭은 0.5m 이상, 전체 가로·세로보다 작아야 합니다.';return}EDIT_RECT=editLGeometry(turf.centroid(EDIT_PARCEL).geometry.coordinates,p)}else editSizedRectangle();
  if(!EDIT_RECT||(!TERRAIN_BASEMENT_PLACEMENT&&!editModelFits(EDIT_RECT,EDIT_PARCEL))){$('editSizeStatus').textContent='입력한 크기는 필지 중앙에 들어가지 않습니다. 크기를 줄이거나 직접 그리기를 사용하세요.';return}
- if(TERRAIN_BASEMENT_PLACEMENT){TERRAIN_BASEMENT_POSITIONING=true;TERRAIN_BASEMENT_DRAG=null;$('editSizeModal').style.display='none';$('editDrawTitle').textContent='굴착 평면 위치 조정';$('editDrawContext').textContent='굴착 평면을 끌어 원하는 위치로 옮기세요. 아래 버튼으로 방향을 15°씩 회전할 수 있습니다.';$('editDrawDims').textContent='필지 안에 놓은 뒤 ‘굴착 범위 확정’을 누르세요.';$('terrainBasementRotateLeft').hidden=false;$('terrainBasementRotateRight').hidden=false;$('editConfirmDraw').textContent='굴착 범위 확정';$('editDrawModal').style.display='flex';editRenderCanvas();return}
+ if(TERRAIN_BASEMENT_PLACEMENT){TERRAIN_BASEMENT_POSITIONING=true;TERRAIN_BASEMENT_DRAG=null;$('editSizeModal').style.display='none';$('editDrawTitle').textContent='굴착 평면 위치 조정';$('editDrawContext').textContent='끌어서 이동하거나 WASD/방향키로 이동하세요. Q/E 또는 회전 버튼으로 15°씩 회전합니다. Shift를 누르면 빠르게 이동합니다.';$('editDrawDims').textContent='필지 안에 놓은 뒤 ‘굴착 범위 확정’을 누르세요.';$('terrainBasementRotateLeft').hidden=false;$('terrainBasementRotateRight').hidden=false;$('editConfirmDraw').textContent='굴착 범위 확정';$('editDrawModal').style.display='flex';editRenderCanvas();return}
  $('editHeightConfirm').value=h;editCommitModel();
 }
 function setupPlacementKeyboard(){
  const codes=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyQ','KeyE']),held=new Set();
- let command=null,modelId='',lastRepeat=0;
+ let command=null,modelId='',lastRepeat=0,basementLastRepeat=0;
  const editable=el=>!!(el?.isContentEditable||el?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]'));
  const reset=()=>{held.clear();command=null;modelId='';lastRepeat=0};
  const blocked=target=>document.hidden||$('editPlacementModal').style.display!=='flex'||editable(target)||editable(document.activeElement)||['editSizeModal','editDrawModal','editHeightModal','solarGISLab','solarThreeDemo','solarSurfaceInspector','sourceModal','screenReader','editPolygonModal','solarPickModal','eyeWalkModal'].some(id=>$(id)?.style.display==='flex');
  document.addEventListener('keydown',e=>{
+  if(TERRAIN_BASEMENT_PLACEMENT&&TERRAIN_BASEMENT_POSITIONING&&EDIT_RECT&&$('editDrawModal').style.display==='flex'&&codes.has(e.code)){
+   if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||editable(e.target)||editable(document.activeElement))return;
+   e.preventDefault();const now=performance.now();if(e.repeat&&now-basementLastRepeat<80)return;basementLastRepeat=now;
+   const angle=(e.code==='KeyQ'?-15:e.code==='KeyE'?15:0);
+   if(angle){terrainBasementRotate(angle);return}
+   const step=e.shiftKey?5:1,east=(['KeyD','ArrowRight'].includes(e.code)?step:['KeyA','ArrowLeft'].includes(e.code)?-step:0),north=(['KeyW','ArrowUp'].includes(e.code)?step:['KeyS','ArrowDown'].includes(e.code)?-step:0);
+   if(east||north){const center=turf.centroid(EDIT_RECT).geometry.coordinates,distance=Math.hypot(east,north)/1000,bearing=Math.atan2(east,north)*180/Math.PI,to=turf.destination(center,distance,bearing,{units:'kilometers'}).geometry.coordinates;terrainBasementMove(center,to);editRenderCanvas()}return
+  }
   if(!codes.has(e.code))return;
   if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||blocked(e.target)){reset();return}
   e.preventDefault();
