@@ -718,7 +718,7 @@ body.screen-ui{--screen-width:360px;--screen-top:66px;--screen-bottom:60px}
  <canvas id="editDrawCanvas" width="580" height="400" style="display:block;width:100%;height:auto;max-width:100%;background:#071527;touch-action:none;cursor:crosshair;border:1px solid #475569;border-radius:8px"></canvas>
  <div style="display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;margin-top:8px"><span style="color:#cbd5e1">■ 기존 건물</span><span style="color:#93c5fd">■ 사용자 건물</span><span id="editDrawLegendNew" style="color:#fdba74">■ 새로 그리는 건물</span></div>
  <div id="editDrawContext" class="hint" role="status"></div>
- <div id="terrainBasementMethods" hidden style="display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0"><button id="terrainBasementRectMethod" type="button" aria-pressed="true">드래그 사각형</button><button id="terrainBasementSizeMethod" type="button">치수 입력 · 사각형/L자형</button><button id="terrainBasementPolygonMethod" type="button" aria-pressed="false">자유 다각형</button><button id="terrainBasementUndoPoint" type="button" disabled>마지막 점 취소</button></div>
+ <div id="terrainBasementMethods" hidden style="display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0"><button id="terrainBasementRectMethod" type="button" aria-pressed="true">드래그 사각형</button><button id="terrainBasementSizeMethod" type="button">치수 입력 · 사각형/L자형</button><button id="terrainBasementPolygonMethod" type="button" aria-pressed="false">자유 다각형</button><button id="terrainBasementUndoPoint" type="button" disabled>마지막 점 취소</button><button id="terrainBasementRotateLeft" type="button" hidden>↶ 15° 회전</button><button id="terrainBasementRotateRight" type="button" hidden>↷ 15° 회전</button></div>
  <div id="editDrawDims" style="font-size:13px;margin:8px 0">마우스 또는 터치로 드래그하세요.</div>
  <div class="row"><button id="editSizeInCanvas">치수 입력으로 전환</button><button id="editConfirmDraw" class="primary">치수 확인 · 다음</button></div>
  </div></div>
@@ -830,7 +830,7 @@ async function solarThreeDemoOpen(){
 document.getElementById('solarThreeDemoOpen')?.addEventListener('click',solarThreeDemoOpen);
 document.getElementById('solarThreeDemoClose')?.addEventListener('click',()=>{SOLAR_THREE_STATE?.stop();document.getElementById('solarThreeDemo').style.display='none'});
 
-const APP_VERSION='v2026.12.03-04',STYLE_URL='https://tiles.openfreemap.org/styles/liberty';
+const APP_VERSION='v2026.12.08-01',STYLE_URL='https://tiles.openfreemap.org/styles/liberty';
 document.getElementById('appVersion').textContent=APP_VERSION;document.title='Jinju3D Local · '+APP_VERSION;
 const FALLBACK_STYLE={version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors'}},layers:[{id:'osm',type:'raster',source:'osm'}]};
 let DISTRICTS=null,CITY=null,MANIFEST=null,selectedDistrict=null,selectedId='',detailReady=false,currentBuildings=null,currentParcels=null,currentParcelGrid=null,smartOsm=true,precisionMode=false,vworldMap=null,scanSourceName=null,scanToken=0,REGISTER_INDEX=null,REGISTER_READY=false,REGISTER_LOADING=null,registerMatchedGis=0;
@@ -1848,7 +1848,7 @@ function terrainReviewInitGradeControls(lo,hi){
  if(!Number.isFinite(TERRAIN_REVIEW_GRADE))TERRAIN_REVIEW_GRADE=Math.round(((lo+hi)/2)*10)/10;
  TERRAIN_REVIEW_GRADE=Math.max(min,Math.min(max,TERRAIN_REVIEW_GRADE));range.value=number.value=TERRAIN_REVIEW_GRADE.toFixed(1);controls.hidden=!TERRAIN_REVIEW_ACTIVE;
 }
-let TERRAIN_GRADE_SOLO=false,TERRAIN_BASEMENT_PLACEMENT=false,TERRAIN_BASEMENT_POLYGON=false,TERRAIN_BASEMENT_POINTS=[],TERRAIN_BASEMENT_DRAW_METHOD='rectangle',TERRAIN_BASEMENT_FOOTPRINT=null,TERRAIN_BASEMENT_DRAW_CONTEXT=null;
+let TERRAIN_GRADE_SOLO=false,TERRAIN_BASEMENT_PLACEMENT=false,TERRAIN_BASEMENT_POSITIONING=false,TERRAIN_BASEMENT_DRAG=null,TERRAIN_BASEMENT_POLYGON=false,TERRAIN_BASEMENT_POINTS=[],TERRAIN_BASEMENT_DRAW_METHOD='rectangle',TERRAIN_BASEMENT_FOOTPRINT=null,TERRAIN_BASEMENT_DRAW_CONTEXT=null;
 function terrainGradeSoloChanged(enabled){
  TERRAIN_GRADE_SOLO=enabled;
  $('terrainSoloOn').setAttribute('aria-pressed',String(enabled));$('terrainSoloOff').setAttribute('aria-pressed',String(!enabled));
@@ -1878,7 +1878,7 @@ function terrainReviewUpdateBasementEstimate(grade,parcel){
  $('terrainBasementNote').textContent='계산 기준: 계획 지반고 EL. '+grade.toFixed(1)+' m − 지하 '+floors+'층 × 층고 '+storyHeight.toFixed(1)+' m · 굴착 면적 '+fmt(area)+' m². 수직 굴착 기준의 개략 추정이며 기초·흙막이·사면은 미반영입니다.';
 }
 function terrainBasementRestoreDrawContext(){
- const previous=TERRAIN_BASEMENT_DRAW_CONTEXT;TERRAIN_BASEMENT_DRAW_CONTEXT=null;TERRAIN_BASEMENT_PLACEMENT=false;EDIT_DRAG_START=null;
+ const previous=TERRAIN_BASEMENT_DRAW_CONTEXT;TERRAIN_BASEMENT_DRAW_CONTEXT=null;TERRAIN_BASEMENT_PLACEMENT=false;TERRAIN_BASEMENT_POSITIONING=false;TERRAIN_BASEMENT_DRAG=null;$('terrainBasementRotateLeft').hidden=true;$('terrainBasementRotateRight').hidden=true;EDIT_DRAG_START=null;
  EDIT_PARCEL=previous?.parcel||null;EDIT_RECT=previous?.rect||null;
  $('editDrawTitle').textContent='직사각형 건물 그리기';$('editDrawGuide').textContent='새 건물의 바닥 면적만 그리는 창입니다. 높이를 정해 추가한 뒤 배치 캔버스에서 이동할 수 있습니다.';
  $('editDrawLegendNew').textContent='■ 새로 그리는 건물';$('editConfirmDraw').textContent='치수 확인 · 다음';$('editSizeInCanvas').hidden=false;$('terrainBasementMethods').hidden=true;$('terrainBasementMethods').style.display='none';$('editSizeTitle').textContent='치수 입력으로 건물 추가';$('editSizeHeightField').hidden=false;$('editCreateSize').textContent='건물 생성';TERRAIN_BASEMENT_POLYGON=false;TERRAIN_BASEMENT_POINTS=[];
@@ -1910,15 +1910,28 @@ function terrainBasementCommitDraw(){
  terrainBasementRestoreDrawContext();terrainReviewUpdateGradePreview();
  workspaceStatus('지하층 굴착 범위를 추가했습니다 · '+area.toFixed(1)+'㎡');return true;
 }
+function terrainBasementRotate(degrees){
+ if(!TERRAIN_BASEMENT_PLACEMENT||!TERRAIN_BASEMENT_POSITIONING||!EDIT_RECT)return;
+ const pivot=turf.centroid(EDIT_RECT).geometry.coordinates;
+ EDIT_RECT=turf.transformRotate(EDIT_RECT,degrees,{pivot,mutate:false});editRenderCanvas();
+}
+function terrainBasementMove(from,to){
+ const lat=(from[1]+to[1])/2, east=(to[0]-from[0])*111320*Math.cos(lat*Math.PI/180), north=(to[1]-from[1])*111132;
+ const distance=Math.hypot(east,north)/1000;if(distance<0.0001)return false;
+ const bearing=Math.atan2(east,north)*180/Math.PI;
+ const candidate=turf.transformTranslate(EDIT_RECT,distance,bearing,{units:'kilometers',mutate:false});
+ EDIT_RECT=candidate;$('editDrawDims').textContent=editModelFits(EDIT_RECT,EDIT_PARCEL)?'필지 안 · 면적 '+turf.area(EDIT_RECT).toFixed(1)+'㎡':'필지 밖 · 필지 안쪽으로 옮겨 주세요.';return true;
+}
 function terrainBasementSetMethod(method){
  if(!TERRAIN_BASEMENT_PLACEMENT)return;
+ TERRAIN_BASEMENT_POSITIONING=false;TERRAIN_BASEMENT_DRAG=null;$('terrainBasementRotateLeft').hidden=true;$('terrainBasementRotateRight').hidden=true;
  TERRAIN_BASEMENT_DRAW_METHOD=method==='polygon'?'polygon':'rectangle';TERRAIN_BASEMENT_POINTS=[];EDIT_RECT=null;EDIT_DRAG_START=null;
  const poly=TERRAIN_BASEMENT_DRAW_METHOD==='polygon';$('terrainBasementRectMethod').setAttribute('aria-pressed',String(!poly));$('terrainBasementPolygonMethod').setAttribute('aria-pressed',String(poly));$('terrainBasementUndoPoint').disabled=true;
  $('editConfirmDraw').textContent=poly?'굴착 평면 확정':'굴착 범위 확정';$('editDrawContext').textContent=poly?'필지 안에서 굴착 평면의 꼭짓점을 차례로 누르세요.':'필지 안에서 드래그해 사각형 굴착 범위를 지정하세요.';editRenderCanvas();
 }
 function terrainBasementOpenSize(){
  if(!TERRAIN_BASEMENT_PLACEMENT)return;
- TERRAIN_BASEMENT_DRAW_METHOD='rectangle';TERRAIN_BASEMENT_POINTS=[];$('editDrawModal').style.display='none';editOpenSize();
+ TERRAIN_BASEMENT_DRAW_METHOD='rectangle';TERRAIN_BASEMENT_POSITIONING=false;TERRAIN_BASEMENT_DRAG=null;$('terrainBasementRotateLeft').hidden=true;$('terrainBasementRotateRight').hidden=true;TERRAIN_BASEMENT_POINTS=[];$('editDrawModal').style.display='none';editOpenSize();
 }
 function terrainBasementUndoPoint(){if(TERRAIN_BASEMENT_PLACEMENT&&TERRAIN_BASEMENT_DRAW_METHOD==='polygon'&&TERRAIN_BASEMENT_POINTS.length){TERRAIN_BASEMENT_POINTS.pop();$('terrainBasementUndoPoint').disabled=!TERRAIN_BASEMENT_POINTS.length;editRenderCanvas()}}
 function terrainBasementBackFromSize(){
@@ -4600,7 +4613,7 @@ function editRenderCanvas({placement=false}={}){
   const pts=TERRAIN_BASEMENT_POINTS.map(editLngLatToXY);if(pts.length){g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));if(pts.length>=3){g.closePath();g.fillStyle='#ef444477';g.fill()}g.lineWidth=3;g.strokeStyle='#fb7185';g.stroke();for(const p of pts){g.beginPath();g.arc(p[0],p[1],5,0,Math.PI*2);g.fillStyle='#ffe4e6';g.fill();g.strokeStyle='#be123c';g.stroke()}}
   const area=TERRAIN_BASEMENT_POINTS.length>=3?(()=>{try{return turf.area(turf.polygon([[...TERRAIN_BASEMENT_POINTS,TERRAIN_BASEMENT_POINTS[0]]]))}catch(e){return 0}})():0;$('editDrawDims').textContent='꼭짓점 '+pts.length+'개'+(area?' · 면적 '+area.toFixed(1)+'㎡':'');return;
  }
- $('editDrawContext').textContent=TERRAIN_BASEMENT_PLACEMENT?'필지 경계 안에서 굴착할 평면을 그리세요.':('기존 건물 '+existing.length+'동 표시 · 숨긴 건물은 제외합니다.');
+ $('editDrawContext').textContent=TERRAIN_BASEMENT_PLACEMENT?(TERRAIN_BASEMENT_POSITIONING?'굴착 평면을 끌어 이동하고 15° 회전 버튼으로 방향을 조정하세요.':'필지 경계 안에서 굴착할 평면을 그리세요.'):'기존 건물 '+existing.length+'동 표시 · 숨긴 건물은 제외합니다.';
  if(EDIT_RECT){shape(EDIT_RECT,TERRAIN_BASEMENT_PLACEMENT?'#ef444477':'#ea580c88',TERRAIN_BASEMENT_PLACEMENT?'#fb7185':'#fdba74');const [w,h]=editRectMeters(EDIT_RECT),area=turf.area(EDIT_RECT);$('editDrawDims').textContent='가로 '+w.toFixed(2)+'m × 세로 '+h.toFixed(2)+'m · 면적 '+area.toFixed(1)+'㎡';}
  else $('editDrawDims').textContent=TERRAIN_BASEMENT_PLACEMENT?'드래그해 굴착 영역을 그리세요.':'마우스 또는 터치로 드래그하세요.';
 }
@@ -4820,8 +4833,8 @@ function editCreateFromSize(){
  if(!EDIT_PARCEL||![w,d,h].every(Number.isFinite)||Math.min(w,d,h)<1||Math.max(w,d,h)>500){$('editSizeStatus').textContent='가로·세로·높이를 1~500m로 입력하세요.';return}
  EDIT_BOX=editCanvasBounds();
  if($('editSizeShape').value==='l'){const p=editReadSizeLParams();if(!editLValid(p)){$('editSizeStatus').textContent='날개 폭은 0.5m 이상, 전체 가로·세로보다 작아야 합니다.';return}EDIT_RECT=editLGeometry(turf.centroid(EDIT_PARCEL).geometry.coordinates,p)}else editSizedRectangle();
- if(!EDIT_RECT||!editModelFits(EDIT_RECT,EDIT_PARCEL)){$('editSizeStatus').textContent='입력한 크기는 필지 중앙에 들어가지 않습니다. 크기를 줄이거나 직접 그리기를 사용하세요.';return}
- if(TERRAIN_BASEMENT_PLACEMENT){terrainBasementCommitDraw();return}
+ if(!EDIT_RECT||(!TERRAIN_BASEMENT_PLACEMENT&&!editModelFits(EDIT_RECT,EDIT_PARCEL))){$('editSizeStatus').textContent='입력한 크기는 필지 중앙에 들어가지 않습니다. 크기를 줄이거나 직접 그리기를 사용하세요.';return}
+ if(TERRAIN_BASEMENT_PLACEMENT){TERRAIN_BASEMENT_POSITIONING=true;TERRAIN_BASEMENT_DRAG=null;$('editSizeModal').style.display='none';$('editDrawTitle').textContent='굴착 평면 위치 조정';$('editDrawContext').textContent='굴착 평면을 끌어 원하는 위치로 옮기세요. 아래 버튼으로 방향을 15°씩 회전할 수 있습니다.';$('editDrawDims').textContent='필지 안에 놓은 뒤 ‘굴착 범위 확정’을 누르세요.';$('terrainBasementRotateLeft').hidden=false;$('terrainBasementRotateRight').hidden=false;$('editConfirmDraw').textContent='굴착 범위 확정';$('editDrawModal').style.display='flex';editRenderCanvas();return}
  $('editHeightConfirm').value=h;editCommitModel();
 }
 function setupPlacementKeyboard(){
@@ -5271,6 +5284,8 @@ function setupBuildingEditor(){
  $('terrainBasementPolygonMethod').addEventListener('click',()=>terrainBasementSetMethod('polygon'));
  $('terrainBasementSizeMethod').addEventListener('click',terrainBasementOpenSize);
  $('terrainBasementUndoPoint').addEventListener('click',terrainBasementUndoPoint);
+ $('terrainBasementRotateLeft').addEventListener('click',()=>terrainBasementRotate(-15));
+ $('terrainBasementRotateRight').addEventListener('click',()=>terrainBasementRotate(15));
  $('editOpenPolygon').onclick=()=>editPolygonOpen();
  $('editSizeRectangle').onclick=()=>{$('editSizeShape').value='rectangle';editUpdateSizeShapePreview()};
  $('editSizeLShape').onclick=()=>{$('editSizeShape').value='l';editUpdateSizeShapePreview()};
@@ -5288,11 +5303,16 @@ function setupBuildingEditor(){
  const canvas=$('editDrawCanvas');
  function pos(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)/r.width*canvas.width,(e.clientY-r.top)/r.height*canvas.height]}
  canvas.addEventListener('pointerdown',e=>{if(e.button!==0||EDIT_DRAG_START)return;e.preventDefault();
+  if(TERRAIN_BASEMENT_PLACEMENT&&TERRAIN_BASEMENT_POSITIONING&&EDIT_RECT){
+   const point=editXYToLngLat(...pos(e));
+   if(!turf.booleanPointInPolygon(turf.point(point),EDIT_RECT))return;
+   canvas.setPointerCapture(e.pointerId);TERRAIN_BASEMENT_DRAG={pointerId:e.pointerId,last:point};return
+  }
   if(TERRAIN_BASEMENT_PLACEMENT&&TERRAIN_BASEMENT_DRAW_METHOD==='polygon'){const point=editXYToLngLat(...pos(e));if(!turf.booleanPointInPolygon(turf.point(point),EDIT_PARCEL)){$('editDrawDims').textContent='필지 경계 안쪽에 꼭짓점을 찍으세요.';return}TERRAIN_BASEMENT_POINTS.push(point);$('terrainBasementUndoPoint').disabled=false;editRenderCanvas();return}
   canvas.setPointerCapture(e.pointerId);EDIT_DRAG_START=editXYToLngLat(...pos(e));EDIT_RECT=null});
- canvas.addEventListener('pointermove',e=>{if(TERRAIN_BASEMENT_PLACEMENT&&TERRAIN_BASEMENT_DRAW_METHOD==='polygon')return;if(!EDIT_DRAG_START)return;EDIT_RECT=editBoxFromCoords(EDIT_DRAG_START,editXYToLngLat(...pos(e)));editRenderCanvas()});
- canvas.addEventListener('pointerup',e=>{if(TERRAIN_BASEMENT_PLACEMENT&&TERRAIN_BASEMENT_DRAW_METHOD==='polygon')return;if(!EDIT_DRAG_START)return;EDIT_RECT=editBoxFromCoords(EDIT_DRAG_START,editXYToLngLat(...pos(e)));EDIT_DRAG_START=null;editRenderCanvas()});
- canvas.addEventListener('pointercancel',()=>{EDIT_DRAG_START=null;EDIT_RECT=null;editRenderCanvas()});
+ canvas.addEventListener('pointermove',e=>{if(TERRAIN_BASEMENT_DRAG?.pointerId===e.pointerId){const point=editXYToLngLat(...pos(e));if(terrainBasementMove(TERRAIN_BASEMENT_DRAG.last,point))TERRAIN_BASEMENT_DRAG.last=point;editRenderCanvas();return}if(TERRAIN_BASEMENT_PLACEMENT&&TERRAIN_BASEMENT_DRAW_METHOD==='polygon')return;if(!EDIT_DRAG_START)return;EDIT_RECT=editBoxFromCoords(EDIT_DRAG_START,editXYToLngLat(...pos(e)));editRenderCanvas()});
+ canvas.addEventListener('pointerup',e=>{if(TERRAIN_BASEMENT_DRAG?.pointerId===e.pointerId){TERRAIN_BASEMENT_DRAG=null;return}if(TERRAIN_BASEMENT_PLACEMENT&&TERRAIN_BASEMENT_DRAW_METHOD==='polygon')return;if(!EDIT_DRAG_START)return;EDIT_RECT=editBoxFromCoords(EDIT_DRAG_START,editXYToLngLat(...pos(e)));EDIT_DRAG_START=null;editRenderCanvas()});
+ canvas.addEventListener('pointercancel',()=>{if(TERRAIN_BASEMENT_DRAG){TERRAIN_BASEMENT_DRAG=null;return}EDIT_DRAG_START=null;EDIT_RECT=null;editRenderCanvas()});
 }
 setupBuildingEditor();
 function editedBuildingCollection(original){
