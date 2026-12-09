@@ -830,7 +830,7 @@ async function solarThreeDemoOpen(){
 document.getElementById('solarThreeDemoOpen')?.addEventListener('click',solarThreeDemoOpen);
 document.getElementById('solarThreeDemoClose')?.addEventListener('click',()=>{SOLAR_THREE_STATE?.stop();document.getElementById('solarThreeDemo').style.display='none'});
 
-const APP_VERSION='v2026.12.08-02',STYLE_URL='https://tiles.openfreemap.org/styles/liberty';
+const APP_VERSION='v2026.12.09-01',STYLE_URL='https://tiles.openfreemap.org/styles/liberty';
 document.getElementById('appVersion').textContent=APP_VERSION;document.title='Jinju3D Local · '+APP_VERSION;
 const FALLBACK_STYLE={version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors'}},layers:[{id:'osm',type:'raster',source:'osm'}]};
 let DISTRICTS=null,CITY=null,MANIFEST=null,selectedDistrict=null,selectedId='',detailReady=false,currentBuildings=null,currentParcels=null,currentParcelGrid=null,smartOsm=true,precisionMode=false,vworldMap=null,scanSourceName=null,scanToken=0,REGISTER_INDEX=null,REGISTER_READY=false,REGISTER_LOADING=null,registerMatchedGis=0;
@@ -4839,18 +4839,35 @@ function editCreateFromSize(){
 }
 function setupPlacementKeyboard(){
  const codes=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyQ','KeyE']),held=new Set();
- let command=null,modelId='',lastRepeat=0,basementLastRepeat=0;
+ let command=null,modelId='',lastRepeat=0,basementFrame=0,basementLastFrame=0,basementFast=false;
+ const basementHeld=new Set();
  const editable=el=>!!(el?.isContentEditable||el?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]'));
- const reset=()=>{held.clear();command=null;modelId='';lastRepeat=0};
+ const stopBasement=()=>{basementHeld.clear();basementFast=false;basementLastFrame=0;if(basementFrame)cancelAnimationFrame(basementFrame);basementFrame=0};
+ const reset=()=>{held.clear();command=null;modelId='';lastRepeat=0;stopBasement()};
+ const basementActive=()=>TERRAIN_BASEMENT_PLACEMENT&&TERRAIN_BASEMENT_POSITIONING&&EDIT_RECT&&$('editDrawModal').style.display==='flex';
+ function animateBasement(now){
+  if(!basementActive()||!basementHeld.size){stopBasement();return}
+  if(!basementLastFrame)basementLastFrame=now;
+  const dt=Math.min(.05,Math.max(0,(now-basementLastFrame)/1000));basementLastFrame=now;
+  const east=((basementHeld.has('KeyD')||basementHeld.has('ArrowRight'))?1:0)-((basementHeld.has('KeyA')||basementHeld.has('ArrowLeft'))?1:0);
+  const north=((basementHeld.has('KeyW')||basementHeld.has('ArrowUp'))?1:0)-((basementHeld.has('KeyS')||basementHeld.has('ArrowDown'))?1:0);
+  const speed=basementFast?12:3.5,length=Math.hypot(east,north);
+  if(length&&dt){
+   const center=turf.centroid(EDIT_RECT).geometry.coordinates,distance=speed*dt/1000,bearing=Math.atan2(east,north)*180/Math.PI,to=turf.destination(center,distance,bearing,{units:'kilometers'}).geometry.coordinates;
+   terrainBasementMove(center,to);
+  }
+  const turn=((basementHeld.has('KeyE')?1:0)-(basementHeld.has('KeyQ')?1:0))*(basementFast?180:75)*dt;
+  if(turn)terrainBasementRotate(turn);
+  if(length||turn)editRenderCanvas();
+  basementFrame=requestAnimationFrame(animateBasement);
+ }
  const blocked=target=>document.hidden||$('editPlacementModal').style.display!=='flex'||editable(target)||editable(document.activeElement)||['editSizeModal','editDrawModal','editHeightModal','solarGISLab','solarThreeDemo','solarSurfaceInspector','sourceModal','screenReader','editPolygonModal','solarPickModal','eyeWalkModal'].some(id=>$(id)?.style.display==='flex');
  document.addEventListener('keydown',e=>{
-  if(TERRAIN_BASEMENT_PLACEMENT&&TERRAIN_BASEMENT_POSITIONING&&EDIT_RECT&&$('editDrawModal').style.display==='flex'&&codes.has(e.code)){
+  if(basementActive()&&(codes.has(e.code)||e.code==='ShiftLeft'||e.code==='ShiftRight')){
    if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||editable(e.target)||editable(document.activeElement))return;
-   e.preventDefault();const now=performance.now();if(e.repeat&&now-basementLastRepeat<80)return;basementLastRepeat=now;
-   const angle=(e.code==='KeyQ'?-15:e.code==='KeyE'?15:0);
-   if(angle){terrainBasementRotate(angle);return}
-   const step=e.shiftKey?5:1,east=(['KeyD','ArrowRight'].includes(e.code)?step:['KeyA','ArrowLeft'].includes(e.code)?-step:0),north=(['KeyW','ArrowUp'].includes(e.code)?step:['KeyS','ArrowDown'].includes(e.code)?-step:0);
-   if(east||north){const center=turf.centroid(EDIT_RECT).geometry.coordinates,distance=Math.hypot(east,north)/1000,bearing=Math.atan2(east,north)*180/Math.PI,to=turf.destination(center,distance,bearing,{units:'kilometers'}).geometry.coordinates;terrainBasementMove(center,to);editRenderCanvas()}return
+   e.preventDefault();
+   if(e.code==='ShiftLeft'||e.code==='ShiftRight'){basementFast=true;return}
+   basementHeld.add(e.code);if(!basementFrame){basementLastFrame=0;basementFrame=requestAnimationFrame(animateBasement)}return
   }
   if(!codes.has(e.code))return;
   if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||blocked(e.target)){reset();return}
@@ -4874,7 +4891,12 @@ function setupPlacementKeyboard(){
   else{editPlacementRecord(before,'키보드 건물 이동·회전');command=EDIT_PLACEMENT_UNDO.at(-1)}
   $('editPlacementStatus').textContent=editModelLabel(next)+' · '+(angle?(angle<0?'왼쪽 ':'오른쪽 ')+Math.abs(angle)+'° 회전':step+'m 이동')+' · 되돌리기 가능';
  });
- document.addEventListener('keyup',e=>{held.delete(e.code);if(!held.size)reset()});
+ document.addEventListener('keyup',e=>{
+  if(e.code==='ShiftLeft'||e.code==='ShiftRight')basementFast=false;
+  basementHeld.delete(e.code);
+  held.delete(e.code);
+  if(!held.size&&!basementHeld.size)reset();
+ });
  document.addEventListener('pointerdown',reset,{passive:true});document.addEventListener('focusin',e=>{if(editable(e.target))reset()});
  window.addEventListener('blur',reset);document.addEventListener('visibilitychange',reset);
 }
